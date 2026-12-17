@@ -22,8 +22,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="config.json")
     ap.add_argument("--runs", type=int, default=1, help="repeat each prompt (AI answers vary)")
+    ap.add_argument("--manual", metavar="DIR", help="no API key: read answers you copied from the free chat apps")
+    ap.add_argument("--template", metavar="DIR", help="create empty answer files to fill in by hand")
     args = ap.parse_args()
     cfg = json.load(open(args.config, encoding="utf-8"))
+    if args.template:
+        return make_template(cfg, args.template)
+    if args.manual:
+        return run_manual(cfg, args.manual)
 
     active = providers.available(cfg["providers"])
     if not active:
@@ -69,6 +75,54 @@ def main():
     out = f"reports/audit_{stamp}.html"
     open(out, "w", encoding="utf-8").write(report.render(summary, results, recos))
     print(f"\nMention rate: {summary['mention_rate_pct']}%  ->  {out}")
+
+
+MANUAL_APPS = ["chatgpt", "claude", "gemini", "perplexity"]
+
+
+def make_template(cfg, folder):
+    """One text file per (app, question). Paste the app's answer below the line."""
+    os.makedirs(folder, exist_ok=True)
+    n = 0
+    for app in MANUAL_APPS:
+        for i, prompt in enumerate(cfg["prompts"], 1):
+            path = os.path.join(folder, f"{app}__{i:02d}.txt")
+            if not os.path.exists(path):
+                open(path, "w", encoding="utf-8").write(f"{prompt}\n---\n")
+                n += 1
+    print(f"{n} files in {folder}/ – ask each question in the free app, paste the answer under '---'.")
+
+
+def run_manual(cfg, folder):
+    """Same report, from answers pasted by hand. Analysis is rule-based (no API needed)."""
+    names = [b.lower() for b in cfg.get("competitors", [])]
+    results = []
+    for fn in sorted(os.listdir(folder)):
+        if not fn.endswith(".txt") or "__" not in fn:
+            continue
+        text = open(os.path.join(folder, fn), encoding="utf-8").read()
+        prompt, _, answer = text.partition("\n---\n")
+        if not answer.strip():
+            continue
+        low = answer.lower()
+        found = sorted([c for c in cfg.get("competitors", []) if c.lower() in low], key=lambda c: low.find(c.lower()))
+        det = analyze.detect(answer, cfg["brand_aliases"])
+        brands = found + ([cfg["brand"]] if det["mentioned"] else [])
+        brands.sort(key=lambda b: low.find(b.lower()) if b.lower() in low else
+                    min(low.find(a.lower()) for a in cfg["brand_aliases"] if a.lower() in low))
+        rank = brands.index(cfg["brand"]) + 1 if det["mentioned"] else None
+        results.append({"provider": fn.split("__")[0], "prompt": prompt.strip(), "answer": answer,
+                        "detect": det, "analysis": {"brands_mentioned": brands, "our_brand_rank": rank,
+                                                    "sources_or_reasons": det["urls"]}})
+    if not results:
+        sys.exit(f"No filled answers in {folder}/")
+    summary = analyze.summarize(cfg["brand"], results)
+    recos = ("Automatische Empfehlungen brauchen einen API-Key. Manuelle Auswertung: "
+             "siehe Wettbewerber und Quellen oben.")
+    os.makedirs("reports", exist_ok=True)
+    out = f"reports/audit_manual_{datetime.now().strftime('%Y-%m-%d_%H%M')}.html"
+    open(out, "w", encoding="utf-8").write(report.render(summary, results, recos))
+    print(f"{len(results)} answers | mention rate {summary['mention_rate_pct']}%  ->  {out}")
 
 
 if __name__ == "__main__":

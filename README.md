@@ -37,6 +37,10 @@ export GEMINI_API_KEY=...        # optional
 export PERPLEXITY_API_KEY=...    # optional (liefert auch Quellen-Links)
 
 python3 run_audit.py --runs 2
+
+# Ohne API-Key: Antworten aus den kostenlosen Chat-Apps einfügen
+python3 run_audit.py --template answers
+python3 run_audit.py --manual answers
 open reports/*.html
 ```
 

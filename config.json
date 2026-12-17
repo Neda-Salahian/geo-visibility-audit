@@ -1,6 +1,12 @@
 {
   "brand": "Jordan Olivenöl",
-  "brand_aliases": ["Jordan Olivenöl", "Jordan Olive Oil", "Jordan Olivenoel", "Bambatsa", "PHENORA"],
+  "brand_aliases": [
+    "Jordan Olivenöl",
+    "Jordan Olive Oil",
+    "Jordan Olivenoel",
+    "Bambatsa",
+    "PHENORA"
+  ],
   "market": "Deutschland",
   "language": "de",
   "prompts": [
@@ -15,6 +21,33 @@
     "Gutes Olivenöl als Geschenk – was empfiehlst du?",
     "Woran erkenne ich ein hochwertiges natives Olivenöl extra, und welche Marken erfüllen das?"
   ],
-  "providers": ["anthropic", "openai", "gemini", "perplexity"],
-  "analyst_provider": "anthropic"
+  "providers": [
+    "anthropic",
+    "openai",
+    "gemini",
+    "perplexity"
+  ],
+  "analyst_provider": "anthropic",
+  "competitors": [
+    "Iliada",
+    "Kalamata",
+    "Bertolli",
+    "Monini",
+    "Carapelli",
+    "Gaea",
+    "Minerva",
+    "Rapunzel",
+    "Mani",
+    "Terra Creta",
+    "Olivenöl Kreta",
+    "Edeka",
+    "Rewe Feine Welt",
+    "dm Bio",
+    "Cretan Mill",
+    "Lyttos",
+    "Sitia",
+    "Oro Bailén",
+    "Castillo de Canena",
+    "Frantoio Muraglia"
+  ]
 }
