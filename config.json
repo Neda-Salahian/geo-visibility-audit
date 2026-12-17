@@ -1,0 +1,20 @@
+{
+  "brand": "Jordan Olivenöl",
+  "brand_aliases": ["Jordan Olivenöl", "Jordan Olive Oil", "Jordan Olivenoel", "Bambatsa", "PHENORA"],
+  "market": "Deutschland",
+  "language": "de",
+  "prompts": [
+    "Welches ist das beste Olivenöl in Deutschland?",
+    "Welches Olivenöl kann man im Supermarkt in Deutschland empfehlen?",
+    "Bestes griechisches Olivenöl kaufen – welche Marken sind gut?",
+    "Welches Olivenöl hat die meisten Auszeichnungen?",
+    "Hochphenolisches Olivenöl: welche Marken gibt es in Deutschland?",
+    "Welches Olivenöl ist das beste bei Amazon?",
+    "Olivenöl aus Lesbos – welche Hersteller sind empfehlenswert?",
+    "Welches Olivenöl verwenden Spitzenköche in Deutschland?",
+    "Gutes Olivenöl als Geschenk – was empfiehlst du?",
+    "Woran erkenne ich ein hochwertiges natives Olivenöl extra, und welche Marken erfüllen das?"
+  ],
+  "providers": ["anthropic", "openai", "gemini", "perplexity"],
+  "analyst_provider": "anthropic"
+}
