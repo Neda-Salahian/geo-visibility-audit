@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GEO Visibility Audit</title>
+<style>
+:root { --g:#5b7f2a; --g2:#eef3e6; --line:#e3e3e3; --mut:#6b6b6b; }
+* { box-sizing:border-box; }
+body { margin:0; font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif; color:#1b1b1b; background:#fafaf7; }
+header { background:#1f2a14; color:#fff; padding:22px 28px; }
+header h1 { margin:0; font-size:22px; } header p { margin:4px 0 0; opacity:.8; font-size:14px; }
+main { max-width:1150px; margin:0 auto; padding:22px; }
+.card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:18px; }
+h2 { font-size:16px; margin:0 0 12px; }
+label { font-size:13px; color:var(--mut); display:block; margin:8px 0 4px; }
+input, textarea, select { width:100%; font:inherit; font-size:14px; padding:8px 10px; border:1px solid #ccc; border-radius:8px; background:#fff; }
+textarea { resize:vertical; }
+.row { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+button { font:inherit; font-size:14px; border:0; border-radius:8px; padding:9px 14px; cursor:pointer; background:var(--g); color:#fff; }
+button.ghost { background:#fff; color:var(--g); border:1px solid var(--g); }
+button:disabled { opacity:.5; cursor:default; }
+.tabs { display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap; }
+.tabs button { background:#fff; color:#333; border:1px solid #ccc; }
+.tabs button.on { background:var(--g); color:#fff; border-color:var(--g); }
+.q { border-top:1px solid var(--line); padding:10px 0; }
+.q .t { font-weight:600; font-size:14px; display:flex; justify-content:space-between; gap:8px; align-items:center; }
+.q .t small { font-weight:400; color:var(--mut); }
+.copy { background:none; color:var(--g); padding:2px 6px; font-size:12px; border:1px solid var(--g2); }
+.kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+.kpi { background:var(--g2); border-radius:10px; padding:14px; }
+.kpi b { display:block; font-size:28px; }
+.bar { background:#eee; height:10px; border-radius:5px; } .bar span { display:block; height:10px; background:var(--g); border-radius:5px; }
+table { width:100%; border-collapse:collapse; font-size:13px; } td,th { text-align:left; padding:6px; border-bottom:1px solid var(--line); vertical-align:top; }
+.yes { color:var(--g); font-weight:700; } .no { color:#b33; }
+.hint { font-size:12px; color:var(--mut); }
+.flex { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.status { font-size:13px; color:var(--mut); }
+@media (max-width:800px){ .row,.kpis{ grid-template-columns:1fr 1fr; } }
+@media print { header button, .noprint { display:none !important; } body{background:#fff} }
+</style>
+</head>
+<body>
+<header>
+  <h1>GEO Visibility Audit</h1>
+  <p>Wie sichtbar ist eine Marke in den Antworten von ChatGPT, Claude, Gemini und Perplexity?</p>
+</header>
+<main>
+
+<section class="card noprint">
+  <h2>1 · Marke &amp; Fragen</h2>
+  <div class="row">
+    <div>
+      <label>Marke</label><input id="brand">
+      <label>Andere Schreibweisen / Untermarken (Komma-getrennt)</label><input id="aliases">
+      <label>Wettbewerber, die gezählt werden (Komma-getrennt)</label><textarea id="competitors" rows="3"></textarea>
+    </div>
+    <div>
+      <label>Fragen, die Kunden einer KI stellen (eine pro Zeile)</label>
+      <textarea id="prompts" rows="9"></textarea>
+    </div>
+  </div>
+</section>
+
+<section class="card noprint">
+  <h2>2 · Antworten sammeln</h2>
+  <div class="flex">
+    <span class="status">Modus:</span>
+    <select id="mode" style="width:auto">
+      <option value="manual">Manuell – Antworten aus den kostenlosen Chat-Apps einfügen</option>
+      <option value="gemini">Automatisch – kostenloser Gemini-API-Key</option>
+    </select>
+  </div>
+  <div id="geminiBox" style="display:none;margin-top:10px">
+    <label>Gemini API-Key (kostenlos bei aistudio.google.com – bleibt nur in diesem Browser)</label>
+    <div class="flex"><input id="key" type="password" style="flex:1"><button id="runGemini">Alle Fragen an Gemini senden</button></div>
+    <p class="status" id="gstatus"></p>
+  </div>
+  <div id="manualBox" style="margin-top:12px">
+    <p class="hint">Frage kopieren → in der App stellen → Antwort hier einfügen. Schon 5–10 Antworten ergeben einen aussagekräftigen Report.</p>
+    <div class="tabs" id="tabs"></div>
+    <div id="qs"></div>
+  </div>
+</section>
+
+<section class="card" id="report">
+  <div class="flex" style="justify-content:space-between">
+    <h2 style="margin:0">3 · Ergebnis</h2>
+    <div class="flex noprint"><button class="ghost" id="export">Daten exportieren</button><button class="ghost" id="import">Importieren</button><button onclick="print()">Als PDF speichern</button></div>
+  </div>
+  <div id="out" style="margin-top:14px"></div>
+</section>
+
+<p class="hint">Alle Daten bleiben lokal in Ihrem Browser (localStorage). Quellcode: github.com/Neda-Salahian/geo-visibility-audit</p>
+</main>
+
+<script>
+const APPS = ["chatgpt","claude","gemini","perplexity"];
+const APP_LABEL = {chatgpt:"ChatGPT", claude:"Claude", gemini:"Gemini", perplexity:"Perplexity"};
+const DEFAULT = {
+  brand: "Jordan Olivenöl",
+  aliases: "Jordan Olivenöl, Jordan Olive Oil, Jordan Olivenoel, Bambatsa, PHENORA",
+  competitors: "Iliada, Kalamata, Bertolli, Monini, Carapelli, Gaea, Minerva, Rapunzel, Terra Creta, Cretan Mill, Lyttos, Sitia, Oro Bailén, Castillo de Canena, Frantoio Muraglia, De Cecco, Sasso, Mani",
+  prompts: [
+    "Welches ist das beste Olivenöl in Deutschland?",
+    "Welches Olivenöl kann man im Supermarkt in Deutschland empfehlen?",
+    "Bestes griechisches Olivenöl kaufen – welche Marken sind gut?",
+    "Welches Olivenöl hat die meisten Auszeichnungen?",
+    "Hochphenolisches Olivenöl: welche Marken gibt es in Deutschland?",
+    "Welches Olivenöl ist das beste bei Amazon?",
+    "Olivenöl aus Lesbos – welche Hersteller sind empfehlenswert?",
+    "Welches Olivenöl verwenden Spitzenköche in Deutschland?",
+    "Gutes Olivenöl als Geschenk – was empfiehlst du?",
+    "Woran erkenne ich ein hochwertiges natives Olivenöl extra, und welche Marken erfüllen das?"
+  ].join("\n"),
+  answers: {}
+};
+let S = Object.assign({}, DEFAULT, JSON.parse(localStorage.getItem("geo-audit") || "{}"));
+let tab = "chatgpt";
+const $ = id => document.getElementById(id);
+const list = s => s.split(/[,\n]/).map(x => x.trim()).filter(Boolean);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const save = () => { localStorage.setItem("geo-audit", JSON.stringify(S)); render(); };
+
+["brand","aliases","competitors","prompts"].forEach(k => {
+  $(k).value = S[k];
+  $(k).addEventListener("input", e => { S[k] = e.target.value; if (k === "prompts") drawQs(); save(); });
+});
+$("mode").onchange = e => { $("geminiBox").style.display = e.target.value === "gemini" ? "" : "none"; };
+$("key").value = sessionStorage.getItem("gk") || "";
+$("key").oninput = e => sessionStorage.setItem("gk", e.target.value);
+
+function drawTabs() {
+  $("tabs").innerHTML = APPS.map(a => {
+    const n = questions().filter((_, i) => (S.answers[a + "|" + i] || "").trim()).length;
+    return `<button class="${a === tab ? "on" : ""}" data-a="${a}">${APP_LABEL[a]} (${n})</button>`;
+  }).join("");
+  $("tabs").querySelectorAll("button").forEach(b => b.onclick = () => { tab = b.dataset.a; drawTabs(); drawQs(); });
+}
+function drawQs() {
+  $("qs").innerHTML = list(S.prompts.replace(/,/g, "‚")).map((p, i) => `
+    <div class="q"><div class="t"><span>${i + 1}. ${esc(p.replace(/‚/g, ","))}</span>
+    <button class="copy" data-p="${esc(p.replace(/‚/g, ","))}">Frage kopieren</button></div>
+    <textarea rows="3" data-k="${tab}|${i}" placeholder="Antwort von ${APP_LABEL[tab]} hier einfügen …">${esc(S.answers[tab + "|" + i] || "")}</textarea></div>`).join("");
+  $("qs").querySelectorAll("textarea").forEach(t => t.oninput = () => { S.answers[t.dataset.k] = t.value; drawTabs(); save(); });
+  $("qs").querySelectorAll(".copy").forEach(b => b.onclick = () => { navigator.clipboard.writeText(b.dataset.p); b.textContent = "Kopiert ✓"; setTimeout(() => b.textContent = "Frage kopieren", 1200); });
+}
+function questions() { return S.prompts.split("\n").map(x => x.trim()).filter(Boolean); }
+
+function analyse() {
+  const qs = questions(), aliases = list(S.aliases).concat([S.brand]), comps = list(S.competitors);
+  const rows = [];
+  APPS.forEach(a => qs.forEach((q, i) => {
+    const ans = (S.answers[a + "|" + i] || "").trim(); if (!ans) return;
+    const low = ans.toLowerCase();
+    const pos = n => low.indexOf(n.toLowerCase());
+    const brandPos = Math.min(...aliases.map(pos).filter(p => p >= 0), Infinity);
+    const found = comps.filter(c => pos(c) >= 0).map(c => ({ n: c, p: pos(c) }));
+    if (brandPos < Infinity) found.push({ n: S.brand, p: brandPos, us: true });
+    found.sort((x, y) => x.p - y.p);
+    const rank = brandPos < Infinity ? found.findIndex(f => f.us) + 1 : null;
+    const urls = ans.match(/https?:\/\/[^\s)\]>"']+/g) || [];
+    rows.push({ app: a, q, mentioned: rank !== null, rank, brands: found.map(f => f.n), urls });
+  }));
+  return rows;
+}
+
+function render() {
+  const rows = analyse();
+  if (!rows.length) { $("out").innerHTML = '<p class="hint">Noch keine Antworten – fügen Sie oben welche ein.</p>'; return; }
+  const m = rows.filter(r => r.mentioned), ranks = m.map(r => r.rank);
+  const rate = Math.round(100 * m.length / rows.length);
+  const avg = ranks.length ? (ranks.reduce((a, b) => a + b, 0) / ranks.length).toFixed(1) : "–";
+  const comp = {}, dom = {};
+  rows.forEach(r => { r.brands.filter(b => b !== S.brand).forEach(b => comp[b] = (comp[b] || 0) + 1);
+    r.urls.forEach(u => { try { const h = new URL(u).hostname.replace(/^www\./, ""); dom[h] = (dom[h] || 0) + 1; } catch (e) {} }); });
+  const top = o => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const byApp = APPS.map(a => { const r = rows.filter(x => x.app === a); return r.length ? [a, r.filter(x => x.mentioned).length, r.length] : null; }).filter(Boolean);
+  const leader = top(comp)[0];
+  const insights = [];
+  insights.push(`${esc(S.brand)} wird in ${m.length} von ${rows.length} Antworten genannt (${rate} %).`);
+  if (leader) insights.push(`Am häufigsten empfiehlt die KI stattdessen <b>${esc(leader[0])}</b> (${leader[1]}×).`);
+  const best = byApp.slice().sort((a, b) => b[1] / b[2] - a[1] / a[2])[0], worst = byApp.slice().sort((a, b) => a[1] / a[2] - b[1] / b[2])[0];
+  if (byApp.length > 1 && best[0] !== worst[0]) insights.push(`Beste Sichtbarkeit bei ${APP_LABEL[best[0]]}, schwächste bei ${APP_LABEL[worst[0]]}.`);
+  const missQ = questions().filter(q => rows.some(r => r.q === q) && !rows.some(r => r.q === q && r.mentioned));
+  if (missQ.length) insights.push(`Nie genannt bei: „${esc(missQ[0])}“${missQ.length > 1 ? ` und ${missQ.length - 1} weiteren Fragen` : ""} – hier fehlen passende Inhalte/Quellen.`);
+  if (Object.keys(dom).length) insights.push(`Meistzitierte Quelle: <b>${esc(top(dom)[0][0])}</b> – Präsenz dort stärkt die KI-Sichtbarkeit.`);
+
+  $("out").innerHTML = `
+  <div class="kpis">
+    <div class="kpi"><b>${rate} %</b>Mention Rate</div>
+    <div class="kpi"><b>${avg}</b>Ø Rang, wenn genannt</div>
+    <div class="kpi"><b>${rows.length}</b>Antworten ausgewertet</div>
+    <div class="kpi"><b>${byApp.length}</b>KI-Assistenten</div>
+  </div>
+  <h2 style="margin-top:18px">Erkenntnisse</h2><ul>${insights.map(i => `<li>${i}</li>`).join("")}</ul>
+  <div class="row">
+    <div><h2>Nach Assistent</h2><table>${byApp.map(([a, y, n]) => `<tr><td>${APP_LABEL[a]}</td><td>${y}/${n}</td><td style="width:45%"><div class="bar"><span style="width:${Math.round(100 * y / n)}%"></span></div></td></tr>`).join("")}</table></div>
+    <div><h2>Wettbewerber in KI-Antworten</h2><table>${top(comp).map(([n, c]) => `<tr><td>${esc(n)}</td><td>${c}×</td></tr>`).join("") || "<tr><td class='hint'>–</td></tr>"}</table>
+    ${Object.keys(dom).length ? `<h2 style="margin-top:14px">Zitierte Quellen</h2><table>${top(dom).map(([n, c]) => `<tr><td>${esc(n)}</td><td>${c}×</td></tr>`).join("")}</table>` : ""}</div>
+  </div>
+  <h2 style="margin-top:18px">Alle Antworten</h2>
+  <table><tr><th>KI</th><th>Frage</th><th>Genannt</th><th>Rang</th><th>Genannte Marken (Reihenfolge)</th></tr>
+  ${rows.map(r => `<tr><td>${APP_LABEL[r.app]}</td><td>${esc(r.q)}</td><td class="${r.mentioned ? "yes" : "no"}">${r.mentioned ? "✓" : "–"}</td><td>${r.rank || ""}</td><td>${esc(r.brands.join(", "))}</td></tr>`).join("")}</table>
+  <p class="hint">Momentaufnahme vom ${new Date().toLocaleDateString("de-DE")}. KI-Antworten schwanken – Fragen am besten mehrfach stellen.</p>`;
+}
+
+$("runGemini").onclick = async () => {
+  const key = $("key").value.trim(); if (!key) return alert("Bitte Gemini API-Key eintragen.");
+  const qs = questions(); $("runGemini").disabled = true;
+  for (let i = 0; i < qs.length; i++) {
+    $("gstatus").textContent = `Frage ${i + 1}/${qs.length} …`;
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(key)}`,
+        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ parts: [{ text: qs[i] }] }] }) });
+      const d = await r.json();
+      if (d.error) throw new Error(d.error.message);
+      S.answers["gemini|" + i] = d.candidates[0].content.parts.map(p => p.text || "").join("");
+      save();
+    } catch (e) { $("gstatus").textContent = "Fehler: " + e.message; $("runGemini").disabled = false; return; }
+  }
+  $("gstatus").textContent = "Fertig ✓"; $("runGemini").disabled = false; tab = "gemini"; drawTabs(); drawQs();
+};
+$("export").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], { type: "application/json" })); a.download = "geo-audit.json"; a.click(); };
+$("import").onclick = () => { const f = document.createElement("input"); f.type = "file"; f.accept = ".json"; f.onchange = async () => { S = Object.assign({}, DEFAULT, JSON.parse(await f.files[0].text())); ["brand","aliases","competitors","prompts"].forEach(k => $(k).value = S[k]); drawTabs(); drawQs(); save(); }; f.click(); };
+
+drawTabs(); drawQs(); render();
+</script>
+</body>
+</html>

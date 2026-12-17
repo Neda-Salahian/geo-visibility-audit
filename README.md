@@ -5,6 +5,12 @@
 Immer mehr Menschen fragen KI-Assistenten statt Google: *„Welches ist das beste Olivenöl?"*
 Wer dort nicht genannt wird, wird nicht gefunden. Dieses Tool misst das – automatisch und wiederholbar.
 
+## Web-App (ohne Installation)
+
+**Live:** https://neda-salahian.github.io/geo-visibility-audit/
+
+Marke und Fragen eintragen, Antworten aus ChatGPT, Claude, Gemini und Perplexity einfügen (oder automatisch per kostenlosem Gemini-Key abfragen) – der Report entsteht sofort im Browser. Alle Daten bleiben lokal.
+
 ## So funktioniert die Pipeline (agentisch)
 
 ```
